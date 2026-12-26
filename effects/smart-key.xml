@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<effect id="motionx.smartkey" name="Smart Key" name-en="Smart Key (auto background)" desc-en="Picks the background colour from the corners and cuts it out cleanly." category="matte">
+  <params>
+    <texture id="inputImg" src="content" />
+    <color id="keyColor" default="#00B140" />
+    <slider id="tolerance" default="0.16" min="0.0" max="1.0" step="0.01" />
+    <slider id="softness" default="0.08" min="0.0" max="0.5" step="0.01" />
+    <slider id="choke" default="1.0" min="0.0" max="6.0" step="0.1" />
+    <slider id="despill" default="1.0" min="0.0" max="1.0" step="0.01" />
+    <switch id="showMatte" default="false" />
+  </params>
+  <shader><![CDATA[
+vec3 ycc(vec3 c){ float y=dot(c,vec3(.299,.587,.114)); return vec3(y*.45,(c.b-y)*.564,(c.r-y)*.713); }
+float matte(vec2 uv){ return smoothstep(tolerance, tolerance+softness+.001, distance(ycc(texture(inputImg,uv).rgb), ycc(keyColor.rgb))); }
+void main(){
+  vec4 c = texture(inputImg, acScreenNorm);
+  vec2 px = acTexelSize * choke;
+  float a = matte(acScreenNorm), low = a, sum = a;
+  for (int i=0;i<8;i++){ float t=float(i)*.785398; float m=matte(acScreenNorm+vec2(cos(t),sin(t))*px); low=min(low,m); sum+=m; }
+  if (choke > 0.0) a = min(a, mix(low, sum/9.0, .35));
+  // remove the background colour that is mixed into edge pixels
+  vec3 clean = clamp((c.rgb - keyColor.rgb*(1.0-a)) / max(a,.05), 0.0, 1.0);
+  vec3 rgb = mix(c.rgb, clean, despill);
+  if (showMatte) { fragColor = vec4(vec3(a*c.a),1.0); return; }
+  fragColor = vec4(rgb, c.a*a);
+}
+]]></shader>
+</effect>
